@@ -33,7 +33,6 @@ app.use(express.json());
 app.use('/auth', require('./routes/auth'));
 app.use('/api/friends', require('./routes/friends'));
 app.use('/api/users', require('./routes/users'));
-app.use('/api/messages', require('./routes/messages'));
 app.use('/api/chatrooms', chatroomRouter);
 app.get('/api/me', authMiddleware, (req, res) => {
   res.json({ user: req.user });
