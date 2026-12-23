@@ -6,13 +6,12 @@ async function findRoomForParticipant(roomId, userId) {
         return null
     }
 
-    const room = await ChatRoom.findOne({
+    const participatingRoom  = await ChatRoom.findOne({
       _id: roomId,
       'participants.user': userId,
-      // 'leftParticipants.user': { $ne: req.user.id }
     })
 
-    return room
+    return participatingRoom 
 }
 
 module.exports = { findRoomForParticipant }
