@@ -4,6 +4,7 @@ const authMiddleware = require('../middleware/auth')
 const ChatRoom = require('../models/ChatRoom')
 const Message = require('../models/Message')
 const { getVisibleStatus } = require('../onlineUsers')
+const { findRoomForParticipant } = require('../services/roomAccess')
 
 // 채팅방 생성 or 기존 방 반환 - 나갔던 방이면 leftParticipants에서 제거
 router.post('/', authMiddleware, async (req, res) => {
@@ -191,7 +192,7 @@ router.delete('/:roomId', authMiddleware, async (req, res) => {
     const { roomId } = req.params
     const userId = req.user.id
 
-    const room = await ChatRoom.findById(roomId)
+    const room = await findRoomForParticipant(roomId, userId)
     if (!room) return res.status(404).json({ message: '채팅방을 찾을 수 없습니다' })
 
     const result = await ChatRoom.updateOne(
@@ -252,7 +253,7 @@ router.get('/:roomId/messages', authMiddleware, async (req, res) => {
     const userId = req.user.id
     const { roomId } = req.params
 
-    const room = await ChatRoom.findById(roomId)
+    const room = await findRoomForParticipant(roomId, userId)
     if (!room) return res.status(404).json({ message: '채팅방을 찾을 수 없습니다' })
 
     // 내가 나갔던 기록 찾기
