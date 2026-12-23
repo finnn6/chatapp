@@ -8,6 +8,7 @@ const authMiddleware = require('./middleware/auth');
 const chatroomRouter = require('./routes/chatrooms');
 const ChatRoom = require('./models/ChatRoom');
 const { onlineUsers, getVisibleStatus } = require('./onlineUsers');
+const { findRoomForParticipant } = require('./services/roomAccess');
 const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
@@ -129,9 +130,16 @@ io.on('connection', async (socket) => {
   })
 
   // 채팅방 입장
-  socket.on('room:join', (roomId) => {
-    socket.join(roomId)
-    console.log(`${socket.id} joined room ${roomId}`)
+  socket.on('room:join', async (roomId) => {
+    try {
+      const room = await findRoomForParticipant(roomId, socket.userId)
+      if (!room) return
+
+      socket.join(roomId)
+      console.log(`${socket.id} joined room ${roomId}`)
+    } catch (err) {
+      console.error('채팅방 입장 실패:', err)
+    }
   })
 
   // 채팅방 퇴장
@@ -141,8 +149,12 @@ io.on('connection', async (socket) => {
   })
 
   // 메시지 수신
-  socket.on('message', async ({ roomId, senderId, text }) => {
+  socket.on('message', async ({ roomId, text }) => {
     try {
+      const senderId = socket.userId
+      const room = await findRoomForParticipant(roomId, senderId)
+      if (!room) return
+
       const message = new Message({
         roomId,
         senderId,
@@ -156,7 +168,6 @@ io.on('connection', async (socket) => {
         { _id: roomId },
         {
           $set: { lastMessage: text },
-          // $pull: { leftParticipants: { user: senderId } }
         }
       )
 
@@ -168,7 +179,6 @@ io.on('connection', async (socket) => {
       io.to(roomId).emit('message', populatedMessage)
 
       // 실시간 메시지 방 목록 갱신용 → 참가자 전원의 개인 룸으로
-      const room = await ChatRoom.findById(roomId)
       room.participants.forEach(p => {
         const participantId = p.user.toString()
         io.to(`user:${participantId}`).emit('room:update', {
@@ -201,17 +211,24 @@ io.on('connection', async (socket) => {
 
   // 타이핑
   socket.on('typing:start', async ({ roomId }) => {
-    const userId = socket.userId
-    const user = await User.findById(userId).select('username')
+    try {
+      if (!socket.rooms.has(roomId)) return
 
-    // 본인에게도 보이기 위해 socket.to 가 아닌 io.to 를 씀.
-    io.to(roomId).emit('typing:start', {
-      userId,
-      username: user.username,
-    })
+      const userId = socket.userId
+      const user = await User.findById(userId).select('username')
+
+      // 본인에게도 보이기 위해 socket.to 가 아닌 io.to 를 씀.
+      io.to(roomId).emit('typing:start', {
+        userId,
+        username: user.username,
+      })
+    } catch (err) {
+      console.error('타이핑 시작 시 에러 발생:', err)
+    }
   })
 
   socket.on('typing:stop', ({ roomId }) => {
+    if (!socket.rooms.has(roomId)) return
     io.to(roomId).emit('typing:stop', { userId: socket.userId })
   })
 

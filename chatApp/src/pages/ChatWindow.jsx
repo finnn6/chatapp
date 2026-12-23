@@ -51,6 +51,16 @@ const ChatWindow = () => {
     fetchData()
   }, [roomId])
 
+  // 언마운트 시 정리 (창 닫기/방 나가기)
+  useEffect(() => {
+    return () => {
+      clearTimeout(typingTimerRef.current)
+      if (isTypingRef.current) {
+        socket?.emit('typing:stop', { roomId })
+      }
+    }
+  }, [socket, roomId])
+
   // 방 입퇴장 — roomId 바뀔 때만
   useEffect(() => {
     if (!socket) return
@@ -123,7 +133,6 @@ const ChatWindow = () => {
     if (!inputValue.trim()) return
     socket.emit('message', {
       roomId,
-      senderId: user._id,
       text: inputValue.trim()
     })
     setInputValue('')
@@ -135,16 +144,6 @@ const ChatWindow = () => {
       isTypingRef.current = false
     }
   }
-
-  // 언마운트 시 정리 (창 닫기/방 나가기)
-  useEffect(() => {
-    return () => {
-      clearTimeout(typingTimerRef.current)
-      if (isTypingRef.current) {
-        socket?.emit('typing:stop', { roomId })
-      }
-    }
-  }, [socket, roomId])
 
   useEffect(() => {
     if (!socket) return
